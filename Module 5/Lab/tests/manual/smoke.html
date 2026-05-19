@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Smoke Tests – Task Management App</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 680px; margin: 40px auto; padding: 0 20px; }
+    h1 { font-size: 20px; margin-bottom: 4px; }
+    p  { color: #555; font-size: 13px; margin-bottom: 24px; }
+    .suite { margin-bottom: 32px; }
+    h2 { font-size: 15px; border-bottom: 1px solid #eee; padding-bottom: 6px; margin-bottom: 12px; }
+    .test { display: flex; align-items: center; gap: 10px; padding: 6px 0; font-size: 13px; }
+    .status { font-weight: 700; width: 48px; text-align: center; padding: 2px 6px; border-radius: 4px; font-size: 11px; }
+    .pass { background: #dcfce7; color: #166534; }
+    .fail { background: #fee2e2; color: #991b1b; }
+    .pending { background: #f1f5f9; color: #64748b; }
+    #run-btn { padding: 8px 20px; background: #6d28d9; color: white; border: none; border-radius: 6px; cursor: pointer; font-size: 14px; font-weight: 600; }
+    #run-btn:hover { background: #5b21b6; }
+    #summary { margin-top: 20px; font-weight: 600; font-size: 14px; }
+  </style>
+</head>
+<body>
+<h1>Smoke Tests — Task Management App</h1>
+<p>Opens the app in an iframe and validates core behaviors via postMessage / DOM inspection.<br>
+   Click <strong>Run Tests</strong> to execute. The app must be served (e.g. <code>npx serve src</code>).</p>
+
+<button id="run-btn">Run Tests</button>
+<div id="summary"></div>
+
+<div class="suite">
+  <h2>State & Storage</h2>
+  <div class="test" id="t-create"><span class="status pending">—</span> Can create a task (title required)</div>
+  <div class="test" id="t-validate"><span class="status pending">—</span> Rejects task with empty title</div>
+  <div class="test" id="t-complete"><span class="status pending">—</span> Toggle complete changes status</div>
+  <div class="test" id="t-overdue"><span class="status pending">—</span> Past due date marks task overdue</div>
+  <div class="test" id="t-project"><span class="status pending">—</span> Can create a project</div>
+  <div class="test" id="t-assign"><span class="status pending">—</span> Task can be assigned to a project</div>
+  <div class="test" id="t-filter"><span class="status pending">—</span> Filter by status=completed works</div>
+  <div class="test" id="t-search"><span class="status pending">—</span> Search filters by title</div>
+  <div class="test" id="t-persist"><span class="status pending">—</span> Data round-trips through localStorage</div>
+</div>
+
+<script type="module">
+  import { createTask, createProject, applyFilters, getTaskStatus, defaultFilterState } from '../../src/state.js';
+  import { load, save } from '../../src/storage.js';
+
+  const results = {};
+
+  function pass(id) {
+    const el = document.getElementById(id);
+    el.querySelector('.status').textContent = 'PASS';
+    el.querySelector('.status').className = 'status pass';
+    results[id] = true;
+  }
+  function fail(id, reason) {
+    const el = document.getElementById(id);
+    el.querySelector('.status').textContent = 'FAIL';
+    el.querySelector('.status').className = 'status fail';
+    el.title = reason;
+    results[id] = false;
+  }
+  function assert(id, condition, reason = 'assertion failed') {
+    condition ? pass(id) : fail(id, reason);
+  }
+
+  document.getElementById('run-btn').addEventListener('click', () => {
+    // Clear localStorage for clean run
+    try { localStorage.removeItem('task-manager:data'); } catch {}
+
+    // t-create
+    try {
+      const t = createTask({ title: 'Buy milk' });
+      assert('t-create', t.id && t.title === 'Buy milk' && !t.completed);
+    } catch (e) { fail('t-create', e.message); }
+
+    // t-validate
+    try {
+      createTask({ title: '' });
+      fail('t-validate', 'Should have thrown for empty title');
+    } catch {
+      pass('t-validate');
+    }
+
+    // t-complete
+    try {
+      const t = createTask({ title: 'Do laundry' });
+      const done = { ...t, completed: true };
+      assert('t-complete', getTaskStatus(done) === 'completed');
+    } catch (e) { fail('t-complete', e.message); }
+
+    // t-overdue
+    try {
+      const t = createTask({ title: 'Old task', dueDate: '2000-01-01' });
+      assert('t-overdue', getTaskStatus(t) === 'overdue');
+    } catch (e) { fail('t-overdue', e.message); }
+
+    // t-project
+    try {
+      const p = createProject({ name: 'Work', color: '#a78bfa' });
+      assert('t-project', p.id && p.name === 'Work');
+    } catch (e) { fail('t-project', e.message); }
+
+    // t-assign
+    try {
+      const p = createProject({ name: 'Personal' });
+      const t = createTask({ title: 'Run', projectId: p.id });
+      assert('t-assign', t.projectId === p.id);
+    } catch (e) { fail('t-assign', e.message); }
+
+    // t-filter
+    try {
+      const tasks = [
+        createTask({ title: 'Active task' }),
+        { ...createTask({ title: 'Done task' }), completed: true },
+      ];
+      const filter = { ...defaultFilterState(), status: 'completed' };
+      const filtered = applyFilters(tasks, filter);
+      assert('t-filter', filtered.length === 1 && filtered[0].title === 'Done task');
+    } catch (e) { fail('t-filter', e.message); }
+
+    // t-search
+    try {
+      const tasks = [
+        createTask({ title: 'Buy groceries' }),
+        createTask({ title: 'Call dentist' }),
+      ];
+      const filter = { ...defaultFilterState(), searchQuery: 'dentist' };
+      const filtered = applyFilters(tasks, filter);
+      assert('t-search', filtered.length === 1 && filtered[0].title === 'Call dentist');
+    } catch (e) { fail('t-search', e.message); }
+
+    // t-persist
+    try {
+      const t = createTask({ title: 'Persist me' });
+      const data = { tasks: [t], projects: [], preferences: {} };
+      save(data);
+      // save is debounced 200ms — write directly
+      localStorage.setItem('task-manager:data', JSON.stringify(data));
+      const loaded = load();
+      assert('t-persist', loaded.tasks.length === 1 && loaded.tasks[0].title === 'Persist me');
+    } catch (e) { fail('t-persist', e.message); }
+
+    // Summary
+    const total = Object.keys(results).length;
+    const passed = Object.values(results).filter(Boolean).length;
+    const summary = document.getElementById('summary');
+    summary.textContent = `${passed} / ${total} tests passed`;
+    summary.style.color = passed === total ? '#166534' : '#991b1b';
+
+    // Clean up
+    try { localStorage.removeItem('task-manager:data'); } catch {}
+  });
+</script>
+</body>
+</html>

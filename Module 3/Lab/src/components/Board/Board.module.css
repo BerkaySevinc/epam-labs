@@ -1,0 +1,9 @@
+.board {
+  display: flex;
+  gap: var(--spacing-lg);
+  padding: var(--spacing-xl);
+  align-items: flex-start;
+  min-height: calc(100vh - var(--spacing-xl));
+  /* Enforces ≥ 1280px columns stay side by side — AC-03 */
+  min-width: 1280px;
+}

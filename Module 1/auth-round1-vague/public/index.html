@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Auth Lab</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: system-ui, sans-serif;
+      background: #0f172a;
+      color: #e2e8f0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+    }
+
+    .card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 2rem;
+      width: 100%;
+      max-width: 400px;
+    }
+
+    h1 { font-size: 1.5rem; margin-bottom: 1.5rem; text-align: center; }
+
+    .tabs {
+      display: flex;
+      gap: 0.5rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .tab {
+      flex: 1;
+      padding: 0.5rem;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      background: transparent;
+      color: #94a3b8;
+      cursor: pointer;
+      font-size: 0.9rem;
+      transition: all 0.2s;
+    }
+
+    .tab.active {
+      background: #3b82f6;
+      border-color: #3b82f6;
+      color: #fff;
+    }
+
+    .form { display: flex; flex-direction: column; gap: 1rem; }
+
+    input {
+      padding: 0.6rem 0.8rem;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      background: #0f172a;
+      color: #e2e8f0;
+      font-size: 0.95rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    input:focus { border-color: #3b82f6; }
+
+    button[type="submit"] {
+      padding: 0.7rem;
+      background: #3b82f6;
+      border: none;
+      border-radius: 8px;
+      color: #fff;
+      font-size: 0.95rem;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    button[type="submit"]:hover { background: #2563eb; }
+
+    .message {
+      font-size: 0.85rem;
+      padding: 0.6rem 0.8rem;
+      border-radius: 8px;
+      display: none;
+    }
+
+    .message.error { background: #450a0a; color: #fca5a5; border: 1px solid #7f1d1d; }
+    .message.success { background: #052e16; color: #86efac; border: 1px solid #14532d; }
+    .message.show { display: block; }
+
+    .profile { display: none; flex-direction: column; gap: 0.75rem; }
+    .profile.show { display: flex; }
+
+    .profile-row { display: flex; justify-content: space-between; font-size: 0.9rem; }
+    .profile-row span:first-child { color: #94a3b8; }
+
+    .logout-btn {
+      margin-top: 0.5rem;
+      padding: 0.6rem;
+      background: transparent;
+      border: 1px solid #ef4444;
+      border-radius: 8px;
+      color: #ef4444;
+      cursor: pointer;
+      font-size: 0.9rem;
+      transition: all 0.2s;
+    }
+
+    .logout-btn:hover { background: #ef4444; color: #fff; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Auth Lab</h1>
+
+    <div id="auth-section">
+      <div class="tabs">
+        <button class="tab active" onclick="switchTab('login')">Login</button>
+        <button class="tab" onclick="switchTab('register')">Register</button>
+      </div>
+
+      <!-- Login -->
+      <form id="login-form" class="form" onsubmit="handleLogin(event)">
+        <input type="email" id="login-email" placeholder="Email" required />
+        <input type="password" id="login-password" placeholder="Password" required />
+        <div id="login-msg" class="message"></div>
+        <button type="submit">Login</button>
+      </form>
+
+      <!-- Register -->
+      <form id="register-form" class="form" style="display:none" onsubmit="handleRegister(event)">
+        <input type="text" id="reg-username" placeholder="Username" required />
+        <input type="email" id="reg-email" placeholder="Email" required />
+        <input type="password" id="reg-password" placeholder="Password (min 6 chars)" required />
+        <div id="register-msg" class="message"></div>
+        <button type="submit">Register</button>
+      </form>
+    </div>
+
+    <!-- Profile -->
+    <div id="profile-section" class="profile">
+      <h2 style="font-size:1.1rem">Welcome back!</h2>
+      <div class="profile-row"><span>Username</span><span id="p-username"></span></div>
+      <div class="profile-row"><span>Email</span><span id="p-email"></span></div>
+      <div class="profile-row"><span>Joined</span><span id="p-created"></span></div>
+      <button class="logout-btn" onclick="logout()">Logout</button>
+    </div>
+  </div>
+
+  <script>
+    const api = (path, opts = {}) =>
+      fetch(path, {
+        headers: { 'Content-Type': 'application/json', ...opts.headers },
+        ...opts,
+      }).then(r => r.json());
+
+    function showMsg(id, text, type) {
+      const el = document.getElementById(id);
+      el.textContent = text;
+      el.className = `message ${type} show`;
+    }
+
+    function switchTab(tab) {
+      document.querySelectorAll('.tab').forEach((t, i) =>
+        t.classList.toggle('active', (i === 0) === (tab === 'login'))
+      );
+      document.getElementById('login-form').style.display = tab === 'login' ? 'flex' : 'none';
+      document.getElementById('register-form').style.display = tab === 'register' ? 'flex' : 'none';
+    }
+
+    async function handleLogin(e) {
+      e.preventDefault();
+      const res = await api('/api/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({
+          email: document.getElementById('login-email').value,
+          password: document.getElementById('login-password').value,
+        }),
+      });
+      if (res.error) return showMsg('login-msg', res.error, 'error');
+      localStorage.setItem('token', res.token);
+      loadProfile();
+    }
+
+    async function handleRegister(e) {
+      e.preventDefault();
+      const res = await api('/api/auth/register', {
+        method: 'POST',
+        body: JSON.stringify({
+          username: document.getElementById('reg-username').value,
+          email: document.getElementById('reg-email').value,
+          password: document.getElementById('reg-password').value,
+        }),
+      });
+      if (res.error) return showMsg('register-msg', res.error, 'error');
+      showMsg('register-msg', 'Account created! Logging you in…', 'success');
+      localStorage.setItem('token', res.token);
+      setTimeout(loadProfile, 800);
+    }
+
+    async function loadProfile() {
+      const token = localStorage.getItem('token');
+      if (!token) return;
+      const res = await api('/api/me', {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.error) { logout(); return; }
+      const { user } = res;
+      document.getElementById('p-username').textContent = user.username;
+      document.getElementById('p-email').textContent = user.email;
+      document.getElementById('p-created').textContent = new Date(user.created_at).toLocaleDateString();
+      document.getElementById('auth-section').style.display = 'none';
+      document.getElementById('profile-section').classList.add('show');
+    }
+
+    function logout() {
+      localStorage.removeItem('token');
+      document.getElementById('auth-section').style.display = 'block';
+      document.getElementById('profile-section').classList.remove('show');
+    }
+
+    // Auto-login if token exists
+    loadProfile();
+  </script>
+</body>
+</html>

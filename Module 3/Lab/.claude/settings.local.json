@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(New-Item -ItemType Directory -Force \"c:\\\\Users\\\\Berkay\\\\Desktop\\\\EPAM\\\\Labs\\\\Module 3\\\\Lab\\\\memory-banks\\\\architecture\")",
+      "Bash(Out-Null)",
+      "Bash(New-Item -ItemType Directory -Force \"c:\\\\Users\\\\Berkay\\\\Desktop\\\\EPAM\\\\Labs\\\\Module 3\\\\Lab\\\\memory-banks\\\\conventions\")",
+      "Bash(New-Item -ItemType Directory -Force \"c:\\\\Users\\\\Berkay\\\\Desktop\\\\EPAM\\\\Labs\\\\Module 3\\\\Lab\\\\memory-banks\\\\domain\")",
+      "Bash(New-Item -ItemType Directory -Force \"c:\\\\Users\\\\Berkay\\\\Desktop\\\\EPAM\\\\Labs\\\\Module 3\\\\Lab\\\\memory-banks\\\\workflows\")",
+      "Bash(New-Item -ItemType Directory -Force \"c:\\\\Users\\\\Berkay\\\\Desktop\\\\EPAM\\\\Labs\\\\Module 3\\\\Lab\\\\memory-banks\\\\roles\")"
+    ]
+  }
+}
